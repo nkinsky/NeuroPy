@@ -45,7 +45,7 @@ def plot_epochs(
     if isinstance(colors, str):
         try:
             cmap = mpl.cm.get_cmap(colors)
-            colors = [cmap(i / n_epochs) for i in range(n_epochs)]
+            colors = [cmap(np.mod(i, cmap.N)) for i in range(n_epochs)]
         except:
             colors = [colors] * n_epochs
     elif isinstance(colors, dict):
