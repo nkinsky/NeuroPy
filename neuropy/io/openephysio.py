@@ -276,16 +276,43 @@ def get_dat_timestamps(
 
 
 def create_sync_df(
-    basepath: str or Path, sync: bool = False, sr_dat=30000, sr_eeg=1250
+    basepath: str or Path, sync: bool = False, sr_dat: int or float or list = 30000, sr_eeg: int or float or list = 1250
 ):
     """Create a dataframe with start and stop times of all recordings in a parent folder.
     nframe_dat and nframe_eeg assumes the files have been concatenated into one file.
+
+    sr_dat, sr_eeg: sample rates of .dat and .eeg files. Normally one value (int or float) for each. If a recording had
+    multiple files, some with different sample rates, then input a list of the sample rate for each.
     """
 
     start_stop_df = get_dat_timestamps(basepath, sync, start_end_only=True)
 
+    assert (isinstance(sr_dat, int)) or len(sr_dat) == 1 or (len(sr_dat) == start_stop_df.shape[0] / 2), "sr_dat must be a single value or a list whose length matches the # of recordings"
+    if isinstance(sr_dat, list):
+        sr_dat = np.vstack((sr_dat, sr_dat)).T.reshape(-1)
+        sr_eeg = np.vstack((sr_eeg, sr_eeg)).T.reshape(-1)
+        assert np.abs(np.diff(sr_dat / sr_eeg)).max() < 0.005, "Mismatch between sr_dat and sr_eeg. All values should be the same ratio"
+
     # Calculate eeg frames
-    nframe_eeg = (start_stop_df["nframe_dat"] / (sr_dat / sr_eeg)).values.astype(int)
+    if isinstance(sr_dat, np.ndarray):  # Build up recording by recording if mistmatch in sample rates
+        nframe_eeg, dat_time, eeg_time = [0], [0], [0]
+        for idr in np.arange(1, start_stop_df.shape[0]):
+            nframe_prev = nframe_eeg[idr - 1]
+            nframe_eeg.append(int(nframe_prev + (start_stop_df.loc[idr, "nframe_dat"] - start_stop_df.loc[idr - 1, "nframe_dat"]) * (
+                              sr_eeg[idr] / sr_dat[idr])) + (1 - np.mod(idr, 2)))
+
+            dat_time_prev = dat_time[idr - 1]
+            dat_time.append(dat_time_prev + (start_stop_df.loc[idr, "nframe_dat"] - start_stop_df.loc[idr - 1, "nframe_dat"]) / sr_dat[idr])
+
+            eeg_time_prev = eeg_time[idr - 1]
+            eeg_time.append(eeg_time_prev + (nframe_eeg[idr] - nframe_eeg[idr - 1]) / sr_eeg[idr])
+        nframe_eeg = np.array(nframe_eeg)
+        dat_time = np.array(dat_time)
+        eeg_time = np.array(eeg_time)
+    else: # super simple if sample rate is consistent
+        nframe_eeg = (start_stop_df["nframe_dat"] / (sr_dat / sr_eeg)).values.astype(int)
+        dat_time = start_stop_df["nframe_dat"] / sr_dat
+        eeg_time = nframe_eeg / sr_eeg
 
     # Augment repeated frame numbers by one
     repeat_ind = np.where(np.diff(nframe_eeg) == 0)[0] + 1
@@ -297,9 +324,9 @@ def create_sync_df(
             start_stop_df,
             pd.DataFrame(
                 {
-                    "dat_time": start_stop_df["nframe_dat"] / sr_dat,
+                    "dat_time": dat_time,
                     "nframe_eeg": nframe_eeg,
-                    "eeg_time": nframe_eeg / sr_eeg,
+                    "eeg_time": eeg_time,
                 }
             ),
         ),
@@ -308,7 +335,7 @@ def create_sync_df(
 
     # Check that time calculating from datetimes and from # frames / sample rate match up
     dt_frame_check = (sync_df["Datetime"].diff().dt.total_seconds()[1::2] -
-                      sync_df["eeg_time"].diff()[1::2]) < 2 / sr_eeg
+                      sync_df["eeg_time"].diff()[1::2]) < 2 / np.min(sr_eeg)
     assert np.all(dt_frame_check), (f"Mismatch between time calculate from timestamps and # frames / sr_eeg for recording(s): "
                             f"{np.where(~dt_frame_check)[0]}")
 
@@ -1011,5 +1038,5 @@ if __name__ == "__main__":
     # OE 0.5.3 with PhoTimestamp
     # start_time, prec = get_recording_start(Path('/data2/Trace_FC/Recording_Rats/Finn/2022_01_20_training/1_tone_habituation/2022-01-20_12-28-41/Record Node 104/experiment1/recording1'))
 
-    sync_df = create_sync_df('/data2/Trace_FC/Recording_Rats/Jyn/2022_06_17_training')
+    sync_df = create_sync_df('/data3/Trace_FC/Recording_Rats/Django/2023_03_06_habituation1', sr_dat = [25000, 30000, 30000], sr_eeg = [1041.6667, 1250, 1250])
     pass
