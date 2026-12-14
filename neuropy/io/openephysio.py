@@ -306,6 +306,12 @@ def create_sync_df(
         axis=1,
     )
 
+    # Check that time calculating from datetimes and from # frames / sample rate match up
+    dt_frame_check = (sync_df["Datetime"].diff().dt.total_seconds()[1::2] -
+                      sync_df["eeg_time"].diff()[1::2]) < 2 / sr_eeg
+    assert np.all(dt_frame_check), (f"Mismatch between time calculate from timestamps and # frames / sr_eeg for recording(s): "
+                            f"{np.where(~dt_frame_check)[0]}")
+
     return sync_df
 
 
