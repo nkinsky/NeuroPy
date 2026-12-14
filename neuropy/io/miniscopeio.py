@@ -160,7 +160,8 @@ class MiniscopeIO:
 
         for idr in all_rec_df_use.Recording.unique():
             rec_df = all_rec_df_use[(all_rec_df_use.Recording == idr) & (all_rec_df_use["Time Stamp (ms)"] >= 0)]
-            ms_start_df.append(rec_df.iloc[0])
+            if rec_df.shape[0] > 0:
+                ms_start_df.append(rec_df.iloc[0])
 
         ms_start_df = pd.DataFrame(ms_start_df)
 
