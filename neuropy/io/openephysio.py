@@ -288,7 +288,7 @@ def create_sync_df(
     start_stop_df = get_dat_timestamps(basepath, sync, start_end_only=True)
 
     assert (isinstance(sr_dat, int)) or len(sr_dat) == 1 or (len(sr_dat) == start_stop_df.shape[0] / 2), "sr_dat must be a single value or a list whose length matches the # of recordings"
-    if isinstance(sr_dat, list):
+    if isinstance(sr_dat, (list, np.ndarray)):
         sr_dat = np.vstack((sr_dat, sr_dat)).T.reshape(-1)
         sr_eeg = np.vstack((sr_eeg, sr_eeg)).T.reshape(-1)
         assert np.abs(np.diff(sr_dat / sr_eeg)).max() < 0.005, "Mismatch between sr_dat and sr_eeg. All values should be the same ratio"
@@ -298,8 +298,11 @@ def create_sync_df(
         nframe_eeg, dat_time, eeg_time = [0], [0], [0]
         for idr in np.arange(1, start_stop_df.shape[0]):
             nframe_prev = nframe_eeg[idr - 1]
-            nframe_eeg.append(int(nframe_prev + (start_stop_df.loc[idr, "nframe_dat"] - start_stop_df.loc[idr - 1, "nframe_dat"]) * (
-                              sr_eeg[idr] / sr_dat[idr])) + (1 - np.mod(idr, 2)))
+            try:
+                nframe_eeg.append(int(nframe_prev + (start_stop_df.loc[idr, "nframe_dat"] - start_stop_df.loc[idr - 1, "nframe_dat"]) * (
+                                  sr_eeg[idr] / sr_dat[idr])) + (1 - np.mod(idr, 2)))
+            except IndexError:
+                pass
 
             dat_time_prev = dat_time[idr - 1]
             dat_time.append(dat_time_prev + (start_stop_df.loc[idr, "nframe_dat"] - start_stop_df.loc[idr - 1, "nframe_dat"]) / sr_dat[idr])
@@ -1037,6 +1040,6 @@ if __name__ == "__main__":
 
     # OE 0.5.3 with PhoTimestamp
     # start_time, prec = get_recording_start(Path('/data2/Trace_FC/Recording_Rats/Finn/2022_01_20_training/1_tone_habituation/2022-01-20_12-28-41/Record Node 104/experiment1/recording1'))
-
-    sync_df = create_sync_df('/data3/Trace_FC/Recording_Rats/Django/2023_03_06_habituation1', sr_dat = [25000, 30000, 30000], sr_eeg = [1041.6667, 1250, 1250])
+    dir_use = '/data3/Trace_FC/Recording_Rats/Django/2023_03_06_habituation1'
+    create_sync_df(dir_use, sr_dat=np.array([25000, 30000, 30000]), sr_eeg=np.array([1041.6667, 1250, 1250]))
     pass
