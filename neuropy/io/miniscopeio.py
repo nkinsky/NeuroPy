@@ -456,7 +456,7 @@ def euler_from_quaternion(qx, qy, qz, qw):
 
 if __name__ == "__main__":
 
-    parent_folder = '/data2/Trace_FC/Recording_Rats/Django/2023_03_08_training'
+    parent_folder = '/data2/Trace_FC/Recording_Rats/Rose/2022_06_20_habituation1'
     mio = MiniscopeIO(parent_folder)
-    mio.load_all_timestamps(webcam=True, print_included_folders=True)
+    mio.load_all_timestamps(print_included_folders=True)
 
